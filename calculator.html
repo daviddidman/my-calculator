@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>კალკულატორი v3 — სამეცნიერო, დღგ და ფასნამატი</title>
+  <style>
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      background: #0f172a; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif;
+      padding: 16px;
+    }
+    .calc {
+      width: 360px; background: #1e293b; padding: 18px; border-radius: 18px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.45);
+    }
+    .title {
+      font-size: 13px; color: #94a3b8; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .angle-toggle {
+      display: inline-flex; background: #0f172a; border-radius: 8px; padding: 2px; border: 1px solid #334155;
+    }
+    .angle-btn {
+      padding: 4px 8px; font-size: 11px; font-weight: 700; border-radius: 6px;
+      background: transparent; color: #94a3b8;
+    }
+    .angle-btn.active { background: #2563eb; color: #fff; }
+    .history { font-size: 12px; color: #94a3b8; min-height: 18px; text-align: right; margin-bottom: 4px; }
+    .display {
+      background: #0f172a; border-radius: 12px; padding: 14px; font-size: 32px;
+      text-align: right; overflow-x: auto; margin-bottom: 12px; font-variant-numeric: tabular-nums;
+    }
+    .quick-label { font-size: 11px; color: #94a3b8; margin: 8px 0 6px; letter-spacing: .3px; }
+    .quick-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 6px;
+    }
+    .markup-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px;
+    }
+    .custom-markup {
+      display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 10px;
+    }
+    .custom-markup input {
+      background: #0f172a; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 10px; padding: 8px 10px; font-size: 14px; outline: none;
+    }
+    .custom-markup input:focus { border-color: #38bdf8; }
+    .sci-grid {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 10px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    button {
+      border: 0; border-radius: 12px; padding: 14px; font-size: 17px; cursor: pointer;
+      background: #334155; color: #f8fafc; transition: transform .06s, filter .15s;
+    }
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: scale(.96); }
+    button.op { background: #2563eb; }
+    button.eq { background: #16a34a; grid-column: span 2; }
+    button.muted { background: #475569; }
+    button.vat {
+      background: #0284c7; padding: 10px 8px; font-size: 13px; font-weight: 600; border-radius: 10px;
+    }
+    button.vat-sub {
+      background: #0f766e; padding: 10px 8px; font-size: 13px; font-weight: 600; border-radius: 10px;
+    }
+    button.markup {
+      background: #7c3aed; padding: 9px 6px; font-size: 13px; font-weight: 600; border-radius: 10px;
+    }
+    button.sci {
+      background: #312e81; border: 1px solid #4f46e5; padding: 9px 4px;
+      font-size: 12px; font-weight: 700; border-radius: 9px;
+    }
+  </style>
+</head>
+<body>
+  <div class="calc">
+    <div class="title">
+      <span>კალკულატორი v3</span>
+      <div class="angle-toggle" title="კუთხის ერთეული">
+        <button class="angle-btn active" id="btnDeg" type="button">DEG</button>
+        <button class="angle-btn" id="btnRad" type="button">RAD</button>
+      </div>
+    </div>
+    <div class="history" id="history"></div>
+    <div class="display" id="display">0</div>
+
+    <div class="quick-label">მათემატიკური ფუნქციები</div>
+    <div class="sci-grid">
+      <button class="sci" data-fn="sin">sin</button>
+      <button class="sci" data-fn="cos">cos</button>
+      <button class="sci" data-fn="tan">tan</button>
+      <button class="sci" data-fn="sqrt">√x</button>
+      <button class="sci" data-fn="sq">x²</button>
+      <button class="sci" data-fn="pi">π</button>
+    </div>
+
+    <div class="quick-label">დღგ-ს სწრაფი ღილაკები (18%)</div>
+    <div class="quick-grid">
+      <button class="vat" data-vat="add">+18% დღგ</button>
+      <button class="vat-sub" data-vat="remove">−18% (დღგ-ს გარეშე)</button>
+    </div>
+
+    <div class="quick-label">პროცენტული ფასნამატი</div>
+    <div class="markup-grid">
+      <button class="markup" data-markup="10">+10%</button>
+      <button class="markup" data-markup="20">+20%</button>
+      <button class="markup" data-markup="30">+30%</button>
+    </div>
+    <div class="custom-markup">
+      <input type="number" id="customPct" placeholder="სხვა % (მაგ. 15)" step="any" />
+      <button class="markup" id="applyCustom">+%</button>
+    </div>
+
+    <div class="grid">
+      <button class="muted" data-act="clear">C</button>
+      <button class="muted" data-act="back">⌫</button>
+      <button class="muted" data-act="pct">%</button>
+      <button class="op" data-val="/">÷</button>
+
+      <button data-val="7">7</button><button data-val="8">8</button><button data-val="9">9</button>
+      <button class="op" data-val="*">×</button>
+
+      <button data-val="4">4</button><button data-val="5">5</button><button data-val="6">6</button>
+      <button class="op" data-val="-">−</button>
+
+      <button data-val="1">1</button><button data-val="2">2</button><button data-val="3">3</button>
+      <button class="op" data-val="+">+</button>
+
+      <button data-val="0">0</button><button data-val=".">.</button>
+      <button class="eq" data-act="eq">=</button>
+    </div>
+  </div>
+
+  <script>
+    const display = document.getElementById("display");
+    const historyEl = document.getElementById("history");
+    const customPctInput = document.getElementById("customPct");
+    const btnDeg = document.getElementById("btnDeg");
+    const btnRad = document.getElementById("btnRad");
+
+    let expr = "";
+    let mode = "DEG"; // "DEG" ან "RAD"
+
+    const formatNum = (num) => String(Number(num.toFixed(8)));
+    const render = () => { display.textContent = expr || "0"; };
+
+    const setMode = (nextMode) => {
+      mode = nextMode;
+      btnDeg.classList.toggle("active", mode === "DEG");
+      btnRad.classList.toggle("active", mode === "RAD");
+    };
+
+    const getCurrentValue = () => {
+      if (!expr) return null;
+      const clean = expr.replace(/[^0-9+\-*/.%()]/g, "");
+      try {
+        const res = Function(`"use strict"; return (${clean})`)();
+        if (!Number.isFinite(res)) return null;
+        return res;
+      } catch {
+        return null;
+      }
+    };
+
+    const evalExpr = () => {
+      if (!expr) return;
+      const res = getCurrentValue();
+      if (res === null) {
+        historyEl.textContent = expr;
+        expr = "";
+        display.textContent = "შეცდომა";
+        return;
+      }
+      historyEl.textContent = `${expr} =`;
+      expr = formatNum(res);
+      render();
+    };
+
+    const applyMultiplier = (label, factor) => {
+      const val = getCurrentValue();
+      if (val === null) return;
+      const next = val * factor;
+      historyEl.textContent = `${formatNum(val)} ${label} =`;
+      expr = formatNum(next);
+      render();
+    };
+
+    const toRadians = (val) => (mode === "DEG" ? (val * Math.PI) / 180 : val);
+
+    const applyMathFn = (fn) => {
+      if (fn === "pi") {
+        expr = formatNum(Math.PI);
+        historyEl.textContent = "π =";
+        render();
+        return;
+      }
+
+      const val = getCurrentValue();
+      if (val === null) return;
+
+      let res;
+      if (fn === "sin") res = Math.sin(toRadians(val));
+      else if (fn === "cos") res = Math.cos(toRadians(val));
+      else if (fn === "tan") {
+        if (mode === "DEG" && Math.abs(val % 180) === 90) {
+          display.textContent = "შეცდომა";
+          historyEl.textContent = `tan(${val}°)`;
+          expr = "";
+          return;
+        }
+        res = Math.tan(toRadians(val));
+      } else if (fn === "sqrt") {
+        if (val < 0) {
+          display.textContent = "შეცდომა";
+          historyEl.textContent = `√(${val})`;
+          expr = "";
+          return;
+        }
+        res = Math.sqrt(val);
+      } else if (fn === "sq") {
+        res = val * val;
+      }
+
+      if (!Number.isFinite(res)) {
+        display.textContent = "შეცდომა";
+        expr = "";
+        return;
+      }
+
+      const suffix = (fn === "sin" || fn === "cos" || fn === "tan") && mode === "DEG" ? "°" : "";
+      historyEl.textContent = `${fn === "sqrt" ? "√" : fn === "sq" ? "sq" : fn}(${formatNum(val)}${suffix}) =`;
+      expr = formatNum(res);
+      render();
+    };
+
+    btnDeg.addEventListener("click", () => setMode("DEG"));
+    btnRad.addEventListener("click", () => setMode("RAD"));
+
+    document.querySelector(".calc").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn || btn.classList.contains("angle-btn")) return;
+      const { val, act, vat, markup, fn } = btn.dataset;
+
+      if (fn) applyMathFn(fn);
+      else if (val) { expr += val; render(); }
+      else if (act === "clear") { expr = ""; historyEl.textContent = ""; render(); }
+      else if (act === "back") { expr = expr.slice(0, -1); render(); }
+      else if (act === "pct") { expr = expr ? `(${expr})/100` : ""; render(); }
+      else if (act === "eq") evalExpr();
+      else if (vat === "add") applyMultiplier("+ 18% დღგ", 1.18);
+      else if (vat === "remove") applyMultiplier("÷ 1.18 (დღგ-ს გარეშე)", 1 / 1.18);
+      else if (markup) applyMultiplier(`+ ${markup}% ფასნამატი`, 1 + Number(markup) / 100);
+      else if (btn.id === "applyCustom") {
+        const p = parseFloat(customPctInput.value);
+        if (!Number.isFinite(p)) return;
+        applyMultiplier(`+ ${p}% ფასნამატი`, 1 + p / 100);
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement === customPctInput) {
+        if (e.key === "Enter") {
+          const p = parseFloat(customPctInput.value);
+          if (Number.isFinite(p)) applyMultiplier(`+ ${p}% ფასნამატი`, 1 + p / 100);
+        }
+        return;
+      }
+      if ("0123456789+-*/.%".includes(e.key)) { expr += e.key; render(); }
+      else if (e.key === "Enter" || e.key === "=") { e.preventDefault(); evalExpr(); }
+      else if (e.key === "Backspace") { expr = expr.slice(0, -1); render(); }
+      else if (e.key === "Escape") { expr = ""; historyEl.textContent = ""; render(); }
+    });
+  </script>
+</body>
+</html>
